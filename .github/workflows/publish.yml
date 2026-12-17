@@ -1,0 +1,46 @@
+name: Publish to VS Code Marketplace
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack the extension source
+        run: |
+          mkdir -p build
+          unzip -q ak-ai-assistant.zip -d build
+          ls build/ak-ai-assistant
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        working-directory: build/ak-ai-assistant
+        run: npm install --no-audit --no-fund
+
+      - name: Compile
+        working-directory: build/ak-ai-assistant
+        run: npm run compile
+
+      - name: Unit tests
+        working-directory: build/ak-ai-assistant
+        run: node --test out/test/unit/*.test.js
+
+      - name: Package VSIX
+        working-directory: build/ak-ai-assistant
+        run: npx --yes @vscode/vsce@4 package --no-dependencies -o ak-ai-assistant.vsix
+
+      - name: Publish to the Marketplace (OIDC, no PAT)
+        working-directory: build/ak-ai-assistant
+        run: npx --yes @vscode/vsce@4 publish --oidc --packagePath ak-ai-assistant.vsix
